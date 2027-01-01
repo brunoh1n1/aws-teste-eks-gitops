@@ -1,0 +1,99 @@
+# Criado pelo ProtectCloud SRE. Pode editar: a plataforma só mexe neste arquivo por PR.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: velero
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: velero
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+  source:
+    repoURL: https://vmware-tanzu.github.io/helm-charts
+    targetRevision: 12.2.6
+    chart: velero
+    helm:
+      releaseName: velero
+      valuesObject:
+        # Troque SEU-BUCKET. Antes de aceitar o PR, crie no cluster o Secret velero-bucket com a credencial dele:
+        # a tela Backup mostra o comando. A credencial nunca vai para o Git.
+        configuration:
+          backupStorageLocation:
+            - name: default
+              provider: aws   # Amazon S3 e compatíveis: MinIO, R2, Wasabi, Oracle
+              bucket: copias-f8c554acd06c
+              prefix: eks-aws-dev
+              default: true
+              annotations: {protectcloud.com.br/regras: "sim"}
+              config:
+                region: us-east-1
+                s3Url: https://s3.protectcloud.com.br
+                s3ForcePathStyle: "true"
+            # Para restaurar aqui os backups de outro cluster, aponte para a pasta dele, só para leitura:
+            # - name: outro-cluster
+            #   provider: aws
+            #   bucket: SEU-BUCKET
+            #   prefix: PASTA-DO-OUTRO-CLUSTER
+            #   accessMode: ReadOnly
+            #   config: {region: us-east-1}
+          uploaderType: kopia
+          # Copia os arquivos dos volumes em uso. Serve para qualquer disco, menos hostPath.
+          defaultVolumesToFsBackup: true
+          # Com driver CSI que faz snapshot, troque a linha de cima por estas duas:
+          # features: EnableCSI
+          # defaultSnapshotMoveData: true
+        deployNodeAgent: true
+        snapshotsEnabled: false
+        credentials: {existingSecret: velero-bucket}
+        initContainers:
+          - name: aws
+            image: docker.io/velero/velero-plugin-for-aws:v1.14.5@sha256:10e721576fcdad8b3cf2824015f8bab859d86282bb70f4492be80bec00ff5d84
+            volumeMounts: [{mountPath: /target, name: plugins}]
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 1Gi}
+        nodeAgent:
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 2Gi}
+        # Usados pela plataforma. Não remova.
+        extraObjects:
+          # Não copia pastas temporárias dos pods.
+          - apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: protectcloud-politica, namespace: velero}
+            data:
+              politica.yaml: |
+                version: v1
+                volumePolicies:
+                  - conditions: {volumeTypes: [emptyDir]}
+                    action: {type: skip}
+          # Ao recuperar só os volumes, o pod volta parado: o app e os initContainers dele não rodam na cópia.
+          - apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: protectcloud-so-volumes, namespace: velero}
+            data:
+              regras.yaml: |
+                version: v1
+                resourceModifierRules:
+                  - conditions: {groupResource: pods}
+                    patches:
+                      - {operation: move, from: /spec/initContainers/0, path: /spec/espera}
+                      - {operation: replace, path: /spec/initContainers, value: "[]"}
+                      - {operation: move, from: /spec/espera, path: /spec/initContainers/0}
+                  - conditions: {groupResource: pods}
+                    mergePatches:
+                      - patchData: |
+                          {"spec": {"serviceAccount": null, "serviceAccountName": null, "containers": [{"name": "espera", "image": "docker.io/library/busybox:1.37", "command": ["sleep", "infinity"], "securityContext": {"runAsUser": 65534, "runAsNonRoot": true, "allowPrivilegeEscalation": false}}]}}
