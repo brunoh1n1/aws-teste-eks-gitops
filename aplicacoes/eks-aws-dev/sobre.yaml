@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitops-aplicacoes
+  namespace: default
+data:
+  sobre: Aplicações deste cluster.
