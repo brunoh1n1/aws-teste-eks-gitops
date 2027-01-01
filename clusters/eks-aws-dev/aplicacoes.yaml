@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aplicacoes
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/brunoh1n1/aws-teste-eks-gitops.git
+    targetRevision: main
+    path: aplicacoes/eks-aws-dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
