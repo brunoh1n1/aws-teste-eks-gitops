@@ -1,0 +1,28 @@
+# Criado pelo ProtectCloud SRE. Pode editar: a plataforma só mexe neste arquivo por PR.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keda
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: keda
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+  source:
+    repoURL: https://kedacore.github.io/charts
+    targetRevision: 2.21.2
+    chart: keda
+    helm:
+      releaseName: keda
