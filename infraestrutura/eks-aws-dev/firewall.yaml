@@ -1,0 +1,135 @@
+# Gerado pelo Firewall do ProtectCloud SRE a partir das conexões observadas.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pc-fw-base
+  namespace: keda
+  labels:
+    protectcloud.com.br/gerida: sim
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pc-fw-keda-admission-webhooks
+  namespace: keda
+  labels:
+    protectcloud.com.br/gerida: sim
+spec:
+  podSelector:
+    matchLabels:
+      app: keda-admission-webhooks
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.40.17/32
+        - ipBlock:
+            cidr: 3.94.201.139/32
+      ports:
+        - protocol: TCP
+          port: 8081
+    - from:
+        - ipBlock:
+            cidr: 192.168.57.199/32
+        - ipBlock:
+            cidr: 54.86.188.209/32
+      ports:
+        - protocol: TCP
+          port: 8081
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pc-fw-keda-operator
+  namespace: keda
+  labels:
+    protectcloud.com.br/gerida: sim
+spec:
+  podSelector:
+    matchLabels:
+      app: keda-operator
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
+          podSelector:
+            matchLabels:
+              app: keda-operator-metrics-apiserver
+      ports:
+        - protocol: TCP
+          port: 9666
+    - from:
+        - ipBlock:
+            cidr: 192.168.57.199/32
+        - ipBlock:
+            cidr: 54.86.188.209/32
+      ports:
+        - protocol: TCP
+          port: 8081
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pc-fw-keda-operator-metrics-apiserver
+  namespace: keda
+  labels:
+    protectcloud.com.br/gerida: sim
+spec:
+  podSelector:
+    matchLabels:
+      app: keda-operator-metrics-apiserver
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.86.126/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    - from:
+        - ipBlock:
+            cidr: 192.168.93.44/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    - from:
+        - ipBlock:
+            cidr: 192.168.94.106/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    - from:
+        - ipBlock:
+            cidr: 192.168.97.155/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    - from:
+        - ipBlock:
+            cidr: 192.168.99.154/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    - from:
+        - ipBlock:
+            cidr: 192.168.99.213/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    - from:
+        - ipBlock:
+            cidr: 192.168.40.17/32
+        - ipBlock:
+            cidr: 3.94.201.139/32
+      ports:
+        - protocol: TCP
+          port: 6443
